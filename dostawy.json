@@ -1,5 +1,5 @@
 {
- "aktualizacja": "2026-12-08T10:41+01:00",
+ "aktualizacja": "2026-12-08T10:42+01:00",
  "okres_dni": 60,
  "paczek": 1187,
  "nadanie": {
@@ -1876,7 +1876,7 @@
      }
     },
     {
-     "nazwa": "DPD",
+     "nazwa": "UPS",
      "n": 1,
      "med": 2.0,
      "p10": 2.0,
@@ -1896,7 +1896,7 @@
      }
     },
     {
-     "nazwa": "UPS",
+     "nazwa": "DPD",
      "n": 1,
      "med": 2.0,
      "p10": 2.0,
