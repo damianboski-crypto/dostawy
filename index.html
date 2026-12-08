@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delivery times · besmart.bike</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --bg: #f5f5f3;
+  --surface-1: #ffffff;
+  --line: #e6e6e3;
+  --grid: #efefec;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --text-tertiary: #8a8a86;
+  --band: #b6d5f8;
+  --band-recent: #84b9f3;
+  --dot: #1757ac;
+  --good: #0aac23; --good-text: #006c10; --good-bg: #e7f6e9;
+  --warn: #fbb315; --warn-text: #8a5a00; --warn-bg: #fff4da;
+  --bad: #dc3c3d;  --bad-text: #a8282a;  --bad-bg: #fde9e9;
+  --xmas: #a8282a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --bg: #111111; --surface-1: #191919; --line: #2c2c2c; --grid: #242424;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --text-tertiary: #7a7a7a;
+    --band: #1757ac; --band-recent: #338ced; --dot: #cce3fd;
+    --good-text: #5fd472; --good-bg: #12301a;
+    --warn-text: #fbc64a; --warn-bg: #352a0c;
+    --bad-text: #f08a8a; --bad-bg: #3a1616;
+    --xmas: #f08a8a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body.viz-root {
+  background: var(--bg); color: var(--text-primary);
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 980px; margin: 0 auto; padding: 40px 20px 56px; }
+header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.eyebrow { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--text-secondary); font-weight: 600; }
+h1 { font-size: clamp(28px, 4.4vw, 44px); line-height: 1.08; letter-spacing: -.02em; margin: 8px 0 10px; font-weight: 700; }
+.lead { color: var(--text-secondary); max-width: 620px; margin: 0; }
+.langs { display: flex; gap: 4px; background: var(--surface-1); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.langs button { border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 600;
+  padding: 5px 11px; border-radius: 999px; cursor: pointer; }
+.langs button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 28px 0 18px; }
+.tile { background: var(--surface-1); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+.tile .k { font-size: 13px; color: var(--text-secondary); }
+.tile .v { font-size: 30px; font-weight: 700; letter-spacing: -.02em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.tile .v small { font-size: 15px; font-weight: 600; color: var(--text-secondary); letter-spacing: 0; }
+.tile .s { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+.tile.xmas { border-color: color-mix(in srgb, var(--xmas) 35%, var(--line)); }
+.tile.xmas .v { color: var(--xmas); }
+
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 20px; padding: 8px 0 4px; }
+.controls { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 20px 6px; flex-wrap: wrap; }
+.controls input { font: inherit; font-size: 14px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--bg); color: var(--text-primary); width: 220px; }
+.legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--text-secondary); flex-wrap: wrap; align-items: center; }
+.legend i { display: inline-block; vertical-align: -2px; margin-right: 6px; }
+.lg-band { width: 26px; height: 10px; border-radius: 5px; background: var(--band); }
+.lg-now { width: 2px; height: 12px; border-radius: 1px; background: var(--warn-text); }
+.lg-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dot); box-shadow: 0 0 0 2px var(--surface-1); }
+
+.row, .axis { display: grid; grid-template-columns: minmax(140px, 1.2fr) minmax(160px, 2.4fr) 118px 168px; gap: 16px; align-items: center; padding: 0 20px; }
+.axis { color: var(--text-tertiary); font-size: 11.5px; height: 28px; border-bottom: 1px solid var(--line); }
+.axis .ticks { position: relative; height: 100%; }
+.axis .ticks span { position: absolute; top: 7px; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
+.axis .h { font-weight: 600; text-transform: uppercase; letter-spacing: .06em; font-size: 10.5px; }
+.row { min-height: 58px; padding-top: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--grid); cursor: default; }
+.row:last-child { border-bottom: 0; }
+.row:hover, .row:focus-visible { background: color-mix(in srgb, var(--bg) 70%, transparent); outline: none; }
+.ctry { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cc { flex: none; width: 34px; height: 24px; border-radius: 6px; border: 1px solid var(--line); display: grid; place-items: center;
+  font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--text-secondary); background: var(--bg); }
+.cname { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.csub { font-size: 12px; color: var(--text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plot { position: relative; height: 34px; }
+.plot .gl { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--grid); }
+.plot .band { position: absolute; top: 12px; height: 10px; border-radius: 5px; background: var(--band); }
+.plot .dot { position: absolute; top: 11px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%;
+  background: var(--dot); box-shadow: 0 0 0 2px var(--surface-1); }
+.plot .now { position: absolute; top: 7px; width: 2px; height: 20px; margin-left: -1px; border-radius: 1px; background: var(--warn-text); }
+.days { font-variant-numeric: tabular-nums; }
+.days b { font-size: 17px; letter-spacing: -.01em; }
+.days span { margin-left: 4px; font-size: 12px; color: var(--text-tertiary); }
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 3px 9px 3px 7px; border-radius: 999px; white-space: nowrap; }
+.chip svg { width: 12px; height: 12px; flex: none; }
+.chip.ok { color: var(--good-text); background: var(--good-bg); }
+.chip.slow { color: var(--warn-text); background: var(--warn-bg); }
+.chip.vslow { color: var(--bad-text); background: var(--bad-bg); }
+.chip.na { color: var(--text-tertiary); background: var(--bg); }
+.order-by { display: block; font-size: 12px; line-height: 1.3; color: var(--text-secondary); margin-top: 5px; }
+.order-by b { display: block; font-size: 13px; }
+.order-by b { color: var(--xmas); }
+.order-by.late b { color: var(--text-tertiary); }
+
+.tip { position: fixed; z-index: 10; pointer-events: none; background: var(--text-primary); color: var(--surface-1); border-radius: 12px;
+  padding: 10px 12px; font-size: 12.5px; line-height: 1.5; max-width: 280px; box-shadow: 0 8px 24px rgba(0,0,0,.18); opacity: 0; transition: opacity .12s; }
+.tip.on { opacity: 1; }
+.tip b { font-weight: 700; }
+.tip .muted { opacity: .7; }
+.tip .hist { display: flex; align-items: flex-end; gap: 2px; height: 34px; margin: 6px 0 2px; }
+.tip .hist i { flex: 1; background: currentColor; opacity: .55; border-radius: 2px 2px 0 0; min-height: 1px; }
+
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 28px; margin-top: 22px; font-size: 13px; color: var(--text-secondary); }
+.notes p { margin: 0; }
+.notes b { color: var(--text-primary); }
+.foot { margin-top: 26px; font-size: 12px; color: var(--text-tertiary); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+details.tbl { margin-top: 18px; font-size: 13px; }
+details.tbl summary { cursor: pointer; color: var(--text-secondary); }
+details.tbl table { border-collapse: collapse; width: 100%; margin-top: 10px; font-variant-numeric: tabular-nums; }
+details.tbl th, details.tbl td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+
+/* tryb obrazka (?img=1): bez elementów interaktywnych */
+body.img .langs, body.img #q, body.img details.tbl { display: none; }
+body.img .controls { justify-content: flex-end; }
+@media (max-width: 720px) {
+  .wrap { padding-top: 24px; }
+  .axis { display: none; }
+  .row { grid-template-columns: 1fr auto; grid-template-areas: "c d" "p p" "s s"; row-gap: 6px; padding: 12px 16px; }
+  .row .ctry { grid-area: c; } .row .days { grid-area: d; text-align: right; }
+  .row .plot { grid-area: p; height: 24px; } .row .plot .band { top: 7px; } .row .plot .dot { top: 6px; } .row .plot .now { top: 2px; }
+  .row .st { grid-area: s; display: flex; gap: 10px; align-items: center; }
+  .order-by { margin: 0; }
+  .controls input { width: 100%; }
+}
+</style>
+</head>
+<body class="viz-root">
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow" data-t="eyebrow"></div>
+      <h1 data-t="title"></h1>
+      <p class="lead" data-t="lead"></p>
+    </div>
+    <div class="langs" role="group" aria-label="Language">
+      <button data-l="en">EN</button><button data-l="de">DE</button><button data-l="pl">PL</button>
+    </div>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card">
+    <div class="controls">
+      <input id="q" type="search" autocomplete="off">
+      <div class="legend">
+        <span><i class="lg-band"></i><span data-t="lgBand"></span></span>
+        <span><i class="lg-dot"></i><span data-t="lgDot"></span></span>
+        <span><i class="lg-now"></i><span data-t="lgNow"></span></span>
+      </div>
+    </div>
+    <div class="axis" aria-hidden="true">
+      <div class="h" data-t="hCountry"></div>
+      <div class="ticks" id="ticks"></div>
+      <div class="h" data-t="hDays"></div>
+      <div class="h" data-t="hNow"></div>
+    </div>
+    <div id="rows" role="list"></div>
+  </div>
+
+  <details class="tbl"><summary data-t="table"></summary><div id="tbl"></div></details>
+
+  <div class="notes">
+    <p data-t="n1"></p>
+    <p data-t="n2"></p>
+    <p data-t="n3"></p>
+  </div>
+  <div class="foot"><span id="upd"></span><span>besmart.bike</span></div>
+</div>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script id="dane" type="application/json">{"aktualizacja": "2026-12-08T10:31+01:00", "okres_dni": 60, "paczek": 1186, "nadanie": {"med": 1.0, "p90": 2.0, "med_14": 1.0, "p90_14": 2.0}, "kraje": [{"n": 188, "med": 3.0, "p10": 2.0, "p90": 5.0, "dist": {"0": 0, "1": 3, "2": 18, "3": 87, "4": 51, "5": 20, "6": 6, "7": 1, "8": 0, "9": 1, "10": 1}, "cc": "FR", "ostatnie7": {"n": 22, "med": 3.0, "p10": 2.0, "p90": 4.9, "dist": {"0": 0, "1": 1, "2": 4, "3": 9, "4": 5, "5": 2, "6": 0, "7": 0, "8": 0, "9": 1, "10": 0}}, "wczesniej": {"n": 166, "med": 3.0, "p10": 3.0, "p90": 5.0, "dist": {"0": 0, "1": 2, "2": 14, "3": 78, "4": 46, "5": 18, "6": 6, "7": 1, "8": 0, "9": 0, "10": 1}}, "tygodnie": [{"do": "2026-10-20", "n": 20, "med": 3.0}, {"do": "2026-10-27", "n": 27, "med": 3.0}, {"do": "2026-11-03", "n": 25, "med": 3.0}, {"do": "2026-11-10", "n": 21, "med": 3.0}, {"do": "2026-11-17", "n": 15, "med": 5.0}, {"do": "2026-11-24", "n": 17, "med": 4.0}, {"do": "2026-12-01", "n": 25, "med": 4.0}, {"do": "2026-12-08", "n": 19, "med": 3.0}], "w_drodze": 10, "w_drodze_dluzej": 1, "kurierzy": [{"nazwa": "DHL", "n": 166, "med": 3.0, "p10": 3.0, "p90": 5.0, "dist": {"0": 0, "1": 0, "2": 16, "3": 74, "4": 47, "5": 20, "6": 6, "7": 1, "8": 0, "9": 1, "10": 1}}, {"nazwa": "DPD", "n": 19, "med": 3.0, "p10": 2.8, "p90": 4.0, "dist": {"0": 0, "1": 0, "2": 2, "3": 13, "4": 4, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "UPS", "n": 3, "med": 1.0, "p10": 1.0, "p90": 1.0, "dist": {"0": 0, "1": 3, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 178, "med": 2.0, "p10": 1.0, "p90": 3.0, "dist": {"0": 0, "1": 27, "2": 114, "3": 25, "4": 9, "5": 2, "6": 1, "7": 0, "8": 0, "9": 0, "10": 0}, "cc": "DE", "ostatnie7": {"n": 22, "med": 2.0, "p10": 2.0, "p90": 3.0, "dist": {"0": 0, "1": 2, "2": 15, "3": 4, "4": 1, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "wczesniej": {"n": 156, "med": 2.0, "p10": 1.0, "p90": 3.0, "dist": {"0": 0, "1": 25, "2": 99, "3": 21, "4": 8, "5": 2, "6": 1, "7": 0, "8": 0, "9": 0, "10": 0}}, "tygodnie": [{"do": "2026-10-20", "n": 21, "med": 2.0}, {"do": "2026-10-27", "n": 29, "med": 2.0}, {"do": "2026-11-03", "n": 17, "med": 2.0}, {"do": "2026-11-10", "n": 19, "med": 2.0}, {"do": "2026-11-17", "n": 20, "med": 2.0}, {"do": "2026-11-24", "n": 18, "med": 2.0}, {"do": "2026-12-01", "n": 19, "med": 2.0}, {"do": "2026-12-08", "n": 19, "med": 2.0}], "w_drodze": 8, "w_drodze_dluzej": 1, "kurierzy": [{"nazwa": "DHL", "n": 161, "med": 2.0, "p10": 1.0, "p90": 3.0, "dist": {"0": 0, "1": 24, "2": 107, "3": 19, "4": 8, "5": 2, "6": 1, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "DPD", "n": 14, "med": 2.5, "p10": 2.0, "p90": 3.0, "dist": {"0": 0, "1": 1, "2": 6, "3": 6, "4": 1, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "UPS", "n": 3, "med": 1.0, "p10": 1.0, "p90": 1.8, "dist": {"0": 0, "1": 2, "2": 1, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 145, "med": 1.0, "p10": 0.0, "p90": 2.0, "dist": {"0": 23, "1": 103, "2": 19, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}, "cc": "PL", "ostatnie7": {"n": 18, "med": 1.0, "p10": 1.0, "p90": 1.0, "dist": {"0": 1, "1": 17, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "wczesniej": {"n": 127, "med": 1.0, "p10": 0.0, "p90": 2.0, "dist": {"0": 22, "1": 86, "2": 19, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "tygodnie": [{"do": "2026-10-20", "n": 27, "med": 1.0}, {"do": "2026-10-27", "n": 15, "med": 1.0}, {"do": "2026-11-03", "n": 13, "med": 1.0}, {"do": "2026-11-10", "n": 18, "med": 1.0}, {"do": "2026-11-17", "n": 19, "med": 1.0}, {"do": "2026-11-24", "n": 9, "med": 1.0}, {"do": "2026-12-01", "n": 20, "med": 1.0}, {"do": "2026-12-08", "n": 8, "med": 1.0}], "w_drodze": 7, "w_drodze_dluzej": 0, "kurierzy": [{"nazwa": "InPost", "n": 88, "med": 1.0, "p10": 0.0, "p90": 1.0, "dist": {"0": 16, "1": 69, "2": 3, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "DHL", "n": 27, "med": 1.0, "p10": 0.6, "p90": 2.0, "dist": {"0": 3, "1": 18, "2": 6, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "Allegro One", "n": 19, "med": 1.0, "p10": 1.0, "p90": 2.0, "dist": {"0": 1, "1": 9, "2": 9, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "DPD", "n": 7, "med": 1.0, "p10": 0.0, "p90": 1.4, "dist": {"0": 2, "1": 4, "2": 1, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "ORLEN Paczka", "n": 4, "med": 1.0, "p10": 0.3, "p90": 1.0, "dist": {"0": 1, "1": 3, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 137, "med": 3.0, "p10": 3.0, "p90": 5.0, "dist": {"0": 0, "1": 0, "2": 9, "3": 81, "4": 31, "5": 14, "6": 1, "7": 1, "8": 0, "9": 0, "10": 0}, "cc": "IT", "ostatnie7": {"n": 16, "med": 3.0, "p10": 3.0, "p90": 4.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 11, "4": 4, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "wczesniej": {"n": 121, "med": 3.0, "p10": 3.0, "p90": 5.0, "dist": {"0": 0, "1": 0, "2": 9, "3": 70, "4": 27, "5": 13, "6": 1, "7": 1, "8": 0, "9": 0, "10": 0}}, "tygodnie": [{"do": "2026-10-20", "n": 29, "med": 3.0}, {"do": "2026-10-27", "n": 18, "med": 3.0}, {"do": "2026-11-03", "n": 11, "med": 3.0}, {"do": "2026-11-10", "n": 12, "med": 3.0}, {"do": "2026-11-17", "n": 6, "med": 3.0}, {"do": "2026-11-24", "n": 12, "med": 3.0}, {"do": "2026-12-01", "n": 19, "med": 3.0}, {"do": "2026-12-08", "n": 16, "med": 3.0}], "w_drodze": 6, "w_drodze_dluzej": 0, "kurierzy": [{"nazwa": "DHL", "n": 125, "med": 3.0, "p10": 3.0, "p90": 4.6, "dist": {"0": 0, "1": 0, "2": 9, "3": 73, "4": 30, "5": 11, "6": 1, "7": 1, "8": 0, "9": 0, "10": 0}}, {"nazwa": "DPD", "n": 10, "med": 3.0, "p10": 3.0, "p90": 5.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 7, "4": 0, "5": 3, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "UPS", "n": 2, "med": 3.5, "p10": 3.1, "p90": 3.9, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 1, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 82, "med": 4.0, "p10": 4.0, "p90": 6.0, "dist": {"0": 0, "1": 1, "2": 0, "3": 1, "4": 43, "5": 26, "6": 8, "7": 1, "8": 2, "9": 0, "10": 0}, "cc": "ES", "ostatnie7": {"n": 8, "med": 5.0, "p10": 3.1, "p90": 5.0, "dist": {"0": 0, "1": 1, "2": 0, "3": 0, "4": 2, "5": 5, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "wczesniej": {"n": 74, "med": 4.0, "p10": 4.0, "p90": 6.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 41, "5": 21, "6": 8, "7": 1, "8": 2, "9": 0, "10": 0}}, "tygodnie": [{"do": "2026-10-20", "n": 14, "med": 4.0}, {"do": "2026-10-27", "n": 8, "med": 4.5}, {"do": "2026-11-03", "n": 7, "med": 4.0}, {"do": "2026-11-10", "n": 5, "med": 4.0}, {"do": "2026-11-17", "n": 6, "med": 4.5}, {"do": "2026-11-24", "n": 14, "med": 5.0}, {"do": "2026-12-01", "n": 11, "med": 4.0}, {"do": "2026-12-08", "n": 8, "med": 5.0}], "w_drodze": 20, "w_drodze_dluzej": 3, "kurierzy": [{"nazwa": "DHL", "n": 75, "med": 4.0, "p10": 4.0, "p90": 6.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 40, "5": 23, "6": 8, "7": 1, "8": 2, "9": 0, "10": 0}}, {"nazwa": "DPD", "n": 4, "med": 4.0, "p10": 4.0, "p90": 4.7, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 3, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "Poczta Polska", "n": 2, "med": 5.0, "p10": 5.0, "p90": 5.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 2, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "UPS", "n": 1, "med": 1.0, "p10": 1.0, "p90": 1.0, "dist": {"0": 0, "1": 1, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 76, "med": 2.0, "p10": 1.0, "p90": 5.0, "dist": {"0": 0, "1": 9, "2": 38, "3": 12, "4": 5, "5": 6, "6": 3, "7": 2, "8": 0, "9": 1, "10": 0}, "cc": "US", "ostatnie7": {"n": 8, "med": 2.0, "p10": 2.0, "p90": 5.0, "dist": {"0": 0, "1": 0, "2": 5, "3": 0, "4": 1, "5": 2, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "wczesniej": {"n": 68, "med": 2.0, "p10": 1.0, "p90": 5.0, "dist": {"0": 0, "1": 9, "2": 33, "3": 12, "4": 4, "5": 4, "6": 3, "7": 2, "8": 0, "9": 1, "10": 0}}, "tygodnie": [{"do": "2026-10-20", "n": 13, "med": 2.0}, {"do": "2026-10-27", "n": 17, "med": 2.0}, {"do": "2026-11-03", "n": 2, "med": 5.0}, {"do": "2026-11-10", "n": 4, "med": 2.0}, {"do": "2026-11-17", "n": 9, "med": 2.0}, {"do": "2026-11-24", "n": 10, "med": 2.0}, {"do": "2026-12-01", "n": 7, "med": 2.0}, {"do": "2026-12-08", "n": 8, "med": 2.0}], "w_drodze": 1, "w_drodze_dluzej": 1, "kurierzy": [{"nazwa": "FedEx", "n": 76, "med": 2.0, "p10": 1.0, "p90": 5.0, "dist": {"0": 0, "1": 9, "2": 38, "3": 12, "4": 5, "5": 6, "6": 3, "7": 2, "8": 0, "9": 1, "10": 0}}]}, {"n": 66, "med": 2.0, "p10": 1.0, "p90": 3.0, "dist": {"0": 0, "1": 14, "2": 43, "3": 7, "4": 1, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}, "cc": "NL", "ostatnie7": {"n": 8, "med": 2.0, "p10": 2.0, "p90": 2.0, "dist": {"0": 0, "1": 0, "2": 8, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "wczesniej": {"n": 58, "med": 2.0, "p10": 1.0, "p90": 3.0, "dist": {"0": 0, "1": 14, "2": 35, "3": 7, "4": 1, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "tygodnie": [{"do": "2026-10-20", "n": 3, "med": 2.0}, {"do": "2026-10-27", "n": 8, "med": 2.0}, {"do": "2026-11-03", "n": 13, "med": 2.0}, {"do": "2026-11-10", "n": 10, "med": 2.0}, {"do": "2026-11-17", "n": 6, "med": 2.5}, {"do": "2026-11-24", "n": 12, "med": 2.0}, {"do": "2026-12-01", "n": 6, "med": 2.0}, {"do": "2026-12-08", "n": 5, "med": 2.0}], "w_drodze": 0, "w_drodze_dluzej": 0, "kurierzy": [{"nazwa": "DHL", "n": 58, "med": 2.0, "p10": 1.0, "p90": 2.0, "dist": {"0": 0, "1": 11, "2": 42, "3": 3, "4": 1, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "DPD", "n": 5, "med": 3.0, "p10": 2.4, "p90": 3.0, "dist": {"0": 0, "1": 0, "2": 1, "3": 4, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "UPS", "n": 3, "med": 1.0, "p10": 1.0, "p90": 1.0, "dist": {"0": 0, "1": 3, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 65, "med": 2.0, "p10": 1.4, "p90": 4.0, "dist": {"0": 0, "1": 7, "2": 31, "3": 19, "4": 4, "5": 4, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}, "cc": "BE", "ostatnie7": {"n": 12, "med": 2.5, "p10": 2.0, "p90": 3.9, "dist": {"0": 0, "1": 1, "2": 5, "3": 4, "4": 2, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "wczesniej": {"n": 53, "med": 2.0, "p10": 1.2, "p90": 3.8, "dist": {"0": 0, "1": 6, "2": 26, "3": 15, "4": 2, "5": 4, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "tygodnie": [{"do": "2026-10-20", "n": 14, "med": 2.5}, {"do": "2026-10-27", "n": 3, "med": 2.0}, {"do": "2026-11-03", "n": 7, "med": 3.0}, {"do": "2026-11-10", "n": 7, "med": 2.0}, {"do": "2026-11-17", "n": 6, "med": 3.0}, {"do": "2026-11-24", "n": 6, "med": 2.0}, {"do": "2026-12-01", "n": 7, "med": 2.0}, {"do": "2026-12-08", "n": 12, "med": 2.5}], "w_drodze": 6, "w_drodze_dluzej": 3, "kurierzy": [{"nazwa": "DHL", "n": 59, "med": 2.0, "p10": 1.0, "p90": 4.0, "dist": {"0": 0, "1": 7, "2": 29, "3": 16, "4": 3, "5": 4, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "DPD", "n": 6, "med": 3.0, "p10": 2.0, "p90": 3.5, "dist": {"0": 0, "1": 0, "2": 2, "3": 3, "4": 1, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 35, "med": 3.0, "p10": 2.0, "p90": 4.0, "dist": {"0": 0, "1": 0, "2": 5, "3": 22, "4": 8, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}, "cc": "CH", "ostatnie7": {"n": 3, "med": 4.0, "p10": 3.2, "p90": 4.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 2, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "wczesniej": {"n": 32, "med": 3.0, "p10": 2.0, "p90": 4.0, "dist": {"0": 0, "1": 0, "2": 5, "3": 21, "4": 6, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "tygodnie": [{"do": "2026-10-20", "n": 3, "med": 3.0}, {"do": "2026-10-27", "n": 6, "med": 3.0}, {"do": "2026-11-03", "n": 7, "med": 3.0}, {"do": "2026-11-10", "n": 6, "med": 3.0}, {"do": "2026-11-17", "n": 6, "med": 3.0}, {"do": "2026-11-24", "n": 1, "med": 4.0}, {"do": "2026-12-01", "n": 3, "med": 4.0}, {"do": "2026-12-08", "n": 2, "med": 3.5}], "w_drodze": 2, "w_drodze_dluzej": 0, "kurierzy": [{"nazwa": "Poczta Polska", "n": 34, "med": 3.0, "p10": 2.3, "p90": 4.0, "dist": {"0": 0, "1": 0, "2": 4, "3": 22, "4": 8, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "UPS", "n": 1, "med": 2.0, "p10": 2.0, "p90": 2.0, "dist": {"0": 0, "1": 0, "2": 1, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 30, "med": 3.0, "p10": 2.0, "p90": 4.0, "dist": {"0": 0, "1": 0, "2": 4, "3": 13, "4": 11, "5": 2, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}, "cc": "GB", "ostatnie7": {"n": 4, "med": 3.5, "p10": 3.0, "p90": 4.7, "dist": {"0": 0, "1": 0, "2": 0, "3": 2, "4": 1, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "wczesniej": {"n": 26, "med": 3.0, "p10": 2.0, "p90": 4.0, "dist": {"0": 0, "1": 0, "2": 4, "3": 11, "4": 10, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "tygodnie": [{"do": "2026-10-20", "n": 4, "med": 3.0}, {"do": "2026-10-27", "n": 3, "med": 3.0}, {"do": "2026-11-03", "n": 1, "med": 3.0}, {"do": "2026-11-10", "n": 2, "med": 2.5}, {"do": "2026-11-17", "n": 3, "med": 3.0}, {"do": "2026-11-24", "n": 5, "med": 3.0}, {"do": "2026-12-01", "n": 3, "med": 4.0}, {"do": "2026-12-08", "n": 4, "med": 3.5}], "w_drodze": 4, "w_drodze_dluzej": 2, "kurierzy": [{"nazwa": "Poczta Polska", "n": 30, "med": 3.0, "p10": 2.0, "p90": 4.0, "dist": {"0": 0, "1": 0, "2": 4, "3": 13, "4": 11, "5": 2, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 19, "med": 2.0, "p10": 2.0, "p90": 3.0, "dist": {"0": 0, "1": 1, "2": 14, "3": 3, "4": 0, "5": 0, "6": 1, "7": 0, "8": 0, "9": 0, "10": 0}, "cc": "CZ", "ostatnie7": {"n": 2, "med": 2.0, "p10": 2.0, "p90": 2.0, "dist": {"0": 0, "1": 0, "2": 2, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "wczesniej": {"n": 17, "med": 2.0, "p10": 2.0, "p90": 3.0, "dist": {"0": 0, "1": 1, "2": 12, "3": 3, "4": 0, "5": 0, "6": 1, "7": 0, "8": 0, "9": 0, "10": 0}}, "tygodnie": [{"do": "2026-10-20", "n": 2, "med": 2.5}, {"do": "2026-10-27", "n": 2, "med": 2.5}, {"do": "2026-11-03", "n": 1, "med": 2.0}, {"do": "2026-11-10", "n": 3, "med": 2.0}, {"do": "2026-11-17", "n": 1, "med": 6.0}, {"do": "2026-11-24", "n": 4, "med": 2.0}, {"do": "2026-12-01", "n": 3, "med": 2.0}, {"do": "2026-12-08", "n": 1, "med": 2.0}], "w_drodze": 1, "w_drodze_dluzej": 0, "kurierzy": [{"nazwa": "Allegro One", "n": 9, "med": 2.0, "p10": 1.8, "p90": 3.6, "dist": {"0": 0, "1": 1, "2": 4, "3": 3, "4": 0, "5": 0, "6": 1, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "InPost", "n": 7, "med": 2.0, "p10": 2.0, "p90": 2.0, "dist": {"0": 0, "1": 0, "2": 7, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "DHL", "n": 3, "med": 2.0, "p10": 2.0, "p90": 2.0, "dist": {"0": 0, "1": 0, "2": 3, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 18, "med": 2.0, "p10": 2.0, "p90": 2.3, "dist": {"0": 0, "1": 1, "2": 15, "3": 1, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 1}, "cc": "AT", "ostatnie7": {"n": 1, "med": 2.0, "p10": 2.0, "p90": 2.0, "dist": {"0": 0, "1": 0, "2": 1, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "wczesniej": {"n": 17, "med": 2.0, "p10": 2.0, "p90": 2.4, "dist": {"0": 0, "1": 1, "2": 14, "3": 1, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 1}}, "tygodnie": [{"do": "2026-10-20", "n": 4, "med": 2.0}, {"do": "2026-10-27", "n": 3, "med": 2.0}, {"do": "2026-11-03", "n": 1, "med": 2.0}, {"do": "2026-11-10", "n": 2, "med": 2.0}, {"do": "2026-11-17", "n": 1, "med": 3.0}, {"do": "2026-11-24", "n": 4, "med": 2.0}, {"do": "2026-12-01", "n": 2, "med": 2.0}, {"do": "2026-12-08", "n": 0, "med": null}], "w_drodze": 3, "w_drodze_dluzej": 2, "kurierzy": [{"nazwa": "DHL", "n": 16, "med": 2.0, "p10": 2.0, "p90": 2.5, "dist": {"0": 0, "1": 1, "2": 13, "3": 1, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 1}}, {"nazwa": "UPS", "n": 1, "med": 2.0, "p10": 2.0, "p90": 2.0, "dist": {"0": 0, "1": 0, "2": 1, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "DPD", "n": 1, "med": 2.0, "p10": 2.0, "p90": 2.0, "dist": {"0": 0, "1": 0, "2": 1, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 15, "med": 5.0, "p10": 3.4, "p90": 7.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 2, "4": 3, "5": 5, "6": 1, "7": 3, "8": 0, "9": 0, "10": 1}, "cc": "PT", "ostatnie7": {"n": 1, "med": 5.0, "p10": 5.0, "p90": 5.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "wczesniej": {"n": 14, "med": 5.0, "p10": 3.3, "p90": 7.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 2, "4": 3, "5": 4, "6": 1, "7": 3, "8": 0, "9": 0, "10": 1}}, "tygodnie": [{"do": "2026-10-20", "n": 5, "med": 6.0}, {"do": "2026-10-27", "n": 2, "med": 4.0}, {"do": "2026-11-03", "n": 1, "med": 5.0}, {"do": "2026-11-10", "n": 0, "med": null}, {"do": "2026-11-17", "n": 0, "med": null}, {"do": "2026-11-24", "n": 2, "med": 3.5}, {"do": "2026-12-01", "n": 2, "med": 5.0}, {"do": "2026-12-08", "n": 1, "med": 5.0}], "w_drodze": 3, "w_drodze_dluzej": 1, "kurierzy": [{"nazwa": "DHL", "n": 14, "med": 5.0, "p10": 3.3, "p90": 7.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 2, "4": 3, "5": 4, "6": 1, "7": 3, "8": 0, "9": 0, "10": 1}}, {"nazwa": "DPD", "n": 1, "med": 5.0, "p10": 5.0, "p90": 5.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 15, "med": 10.0, "p10": 8.4, "p90": 12.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 1, "5": 0, "6": 0, "7": 0, "8": 1, "9": 2, "10": 11}, "cc": "AU", "ostatnie7": null, "wczesniej": {"n": 15, "med": 10.0, "p10": 8.4, "p90": 12.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 1, "5": 0, "6": 0, "7": 0, "8": 1, "9": 2, "10": 11}}, "tygodnie": [{"do": "2026-10-20", "n": 1, "med": 10.0}, {"do": "2026-10-27", "n": 2, "med": 8.5}, {"do": "2026-11-03", "n": 1, "med": 10.0}, {"do": "2026-11-10", "n": 5, "med": 10.0}, {"do": "2026-11-17", "n": 3, "med": 12.0}, {"do": "2026-11-24", "n": 3, "med": 9.0}, {"do": "2026-12-01", "n": 0, "med": null}, {"do": "2026-12-08", "n": 0, "med": null}], "w_drodze": 9, "w_drodze_dluzej": 1, "kurierzy": [{"nazwa": "Poczta Polska", "n": 14, "med": 10.0, "p10": 9.0, "p90": 12.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 1, "9": 2, "10": 11}}, {"nazwa": "UPS", "n": 1, "med": 4.0, "p10": 4.0, "p90": 4.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 1, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 13, "med": 7.0, "p10": 4.0, "p90": 9.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 3, "5": 1, "6": 0, "7": 3, "8": 3, "9": 2, "10": 1}, "cc": "CA", "ostatnie7": null, "wczesniej": {"n": 13, "med": 7.0, "p10": 4.0, "p90": 9.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 3, "5": 1, "6": 0, "7": 3, "8": 3, "9": 2, "10": 1}}, "tygodnie": [{"do": "2026-10-20", "n": 2, "med": 8.5}, {"do": "2026-10-27", "n": 2, "med": 6.5}, {"do": "2026-11-03", "n": 2, "med": 7.0}, {"do": "2026-11-10", "n": 4, "med": 4.0}, {"do": "2026-11-17", "n": 1, "med": 9.0}, {"do": "2026-11-24", "n": 1, "med": 7.0}, {"do": "2026-12-01", "n": 0, "med": null}, {"do": "2026-12-08", "n": 0, "med": null}], "w_drodze": 6, "w_drodze_dluzej": 1, "kurierzy": [{"nazwa": "Poczta Polska", "n": 12, "med": 7.5, "p10": 4.0, "p90": 9.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 3, "5": 1, "6": 0, "7": 2, "8": 3, "9": 2, "10": 1}}, {"nazwa": "FedEx", "n": 1, "med": 7.0, "p10": 7.0, "p90": 7.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 1, "8": 0, "9": 0, "10": 0}}]}, {"n": 13, "med": 2.0, "p10": 2.0, "p90": 3.0, "dist": {"0": 0, "1": 0, "2": 9, "3": 3, "4": 0, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}, "cc": "HU", "ostatnie7": {"n": 1, "med": 2.0, "p10": 2.0, "p90": 2.0, "dist": {"0": 0, "1": 0, "2": 1, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "wczesniej": {"n": 12, "med": 2.0, "p10": 2.0, "p90": 3.0, "dist": {"0": 0, "1": 0, "2": 8, "3": 3, "4": 0, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "tygodnie": [{"do": "2026-10-20", "n": 3, "med": 2.0}, {"do": "2026-10-27", "n": 1, "med": 3.0}, {"do": "2026-11-03", "n": 2, "med": 2.5}, {"do": "2026-11-10", "n": 4, "med": 2.0}, {"do": "2026-11-17", "n": 1, "med": 5.0}, {"do": "2026-11-24", "n": 0, "med": null}, {"do": "2026-12-01", "n": 0, "med": null}, {"do": "2026-12-08", "n": 1, "med": 2.0}], "w_drodze": 3, "w_drodze_dluzej": 1, "kurierzy": [{"nazwa": "ORLEN Paczka", "n": 10, "med": 2.0, "p10": 2.0, "p90": 2.1, "dist": {"0": 0, "1": 0, "2": 9, "3": 1, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "DHL", "n": 2, "med": 4.0, "p10": 3.2, "p90": 4.8, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 0, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "DPD", "n": 1, "med": 3.0, "p10": 3.0, "p90": 3.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 13, "med": 2.0, "p10": 2.0, "p90": 3.0, "dist": {"0": 0, "1": 0, "2": 8, "3": 5, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}, "cc": "SK", "ostatnie7": null, "wczesniej": {"n": 13, "med": 2.0, "p10": 2.0, "p90": 3.0, "dist": {"0": 0, "1": 0, "2": 8, "3": 5, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "tygodnie": [{"do": "2026-10-20", "n": 2, "med": 2.0}, {"do": "2026-10-27", "n": 0, "med": null}, {"do": "2026-11-03", "n": 0, "med": null}, {"do": "2026-11-10", "n": 4, "med": 2.0}, {"do": "2026-11-17", "n": 4, "med": 2.0}, {"do": "2026-11-24", "n": 2, "med": 3.0}, {"do": "2026-12-01", "n": 1, "med": 3.0}, {"do": "2026-12-08", "n": 0, "med": null}], "w_drodze": 0, "w_drodze_dluzej": 0, "kurierzy": [{"nazwa": "DPD", "n": 6, "med": 2.5, "p10": 2.0, "p90": 3.0, "dist": {"0": 0, "1": 0, "2": 3, "3": 3, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "DHL", "n": 5, "med": 2.0, "p10": 2.0, "p90": 3.0, "dist": {"0": 0, "1": 0, "2": 3, "3": 2, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "ORLEN Paczka", "n": 2, "med": 2.0, "p10": 2.0, "p90": 2.0, "dist": {"0": 0, "1": 0, "2": 2, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 12, "med": 3.0, "p10": 3.0, "p90": 4.0, "dist": {"0": 0, "1": 1, "2": 0, "3": 6, "4": 4, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}, "cc": "SE", "ostatnie7": {"n": 1, "med": 3.0, "p10": 3.0, "p90": 3.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "wczesniej": {"n": 11, "med": 3.0, "p10": 3.0, "p90": 4.0, "dist": {"0": 0, "1": 1, "2": 0, "3": 5, "4": 4, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "tygodnie": [{"do": "2026-10-20", "n": 2, "med": 3.0}, {"do": "2026-10-27", "n": 1, "med": 3.0}, {"do": "2026-11-03", "n": 2, "med": 4.0}, {"do": "2026-11-10", "n": 1, "med": 3.0}, {"do": "2026-11-17", "n": 1, "med": 4.0}, {"do": "2026-11-24", "n": 1, "med": 4.0}, {"do": "2026-12-01", "n": 2, "med": 2.0}, {"do": "2026-12-08", "n": 1, "med": 3.0}], "w_drodze": 2, "w_drodze_dluzej": 0, "kurierzy": [{"nazwa": "DHL", "n": 11, "med": 3.0, "p10": 3.0, "p90": 4.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 6, "4": 4, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "UPS", "n": 1, "med": 1.0, "p10": 1.0, "p90": 1.0, "dist": {"0": 0, "1": 1, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 11, "med": 3.0, "p10": 2.0, "p90": 4.0, "dist": {"0": 0, "1": 0, "2": 2, "3": 7, "4": 2, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}, "cc": "DK", "ostatnie7": {"n": 1, "med": 3.0, "p10": 3.0, "p90": 3.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "wczesniej": {"n": 10, "med": 3.0, "p10": 2.0, "p90": 4.0, "dist": {"0": 0, "1": 0, "2": 2, "3": 6, "4": 2, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "tygodnie": [{"do": "2026-10-20", "n": 2, "med": 3.0}, {"do": "2026-10-27", "n": 1, "med": 2.0}, {"do": "2026-11-03", "n": 3, "med": 3.0}, {"do": "2026-11-10", "n": 1, "med": 3.0}, {"do": "2026-11-17", "n": 0, "med": null}, {"do": "2026-11-24", "n": 0, "med": null}, {"do": "2026-12-01", "n": 2, "med": 3.0}, {"do": "2026-12-08", "n": 1, "med": 3.0}], "w_drodze": 1, "w_drodze_dluzej": 0, "kurierzy": [{"nazwa": "DHL", "n": 9, "med": 3.0, "p10": 2.0, "p90": 4.0, "dist": {"0": 0, "1": 0, "2": 2, "3": 5, "4": 2, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, {"nazwa": "DPD", "n": 2, "med": 3.0, "p10": 3.0, "p90": 3.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 2, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 6, "med": 4.0, "p10": 3.5, "p90": 6.5, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 3, "5": 1, "6": 0, "7": 0, "8": 1, "9": 0, "10": 0}, "cc": "FI", "ostatnie7": {"n": 1, "med": 3.0, "p10": 3.0, "p90": 3.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "wczesniej": {"n": 5, "med": 4.0, "p10": 4.0, "p90": 6.8, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 3, "5": 1, "6": 0, "7": 0, "8": 1, "9": 0, "10": 0}}, "tygodnie": [{"do": "2026-10-20", "n": 1, "med": 4.0}, {"do": "2026-10-27", "n": 2, "med": 6.0}, {"do": "2026-11-03", "n": 0, "med": null}, {"do": "2026-11-10", "n": 1, "med": 4.0}, {"do": "2026-11-17", "n": 1, "med": 5.0}, {"do": "2026-11-24", "n": 0, "med": null}, {"do": "2026-12-01", "n": 0, "med": null}, {"do": "2026-12-08", "n": 1, "med": 3.0}], "w_drodze": 0, "w_drodze_dluzej": 0, "kurierzy": [{"nazwa": "DHL", "n": 6, "med": 4.0, "p10": 3.5, "p90": 6.5, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 3, "5": 1, "6": 0, "7": 0, "8": 1, "9": 0, "10": 0}}]}, {"n": 5, "med": 12.0, "p10": 6.2, "p90": 15.8, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 1, "6": 0, "7": 0, "8": 1, "9": 0, "10": 3}, "cc": "JP", "ostatnie7": {"n": 1, "med": 8.0, "p10": 8.0, "p90": 8.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 1, "9": 0, "10": 0}}, "wczesniej": {"n": 4, "med": 13.0, "p10": 7.1, "p90": 16.1, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 3}}, "tygodnie": [{"do": "2026-10-20", "n": 0, "med": null}, {"do": "2026-10-27", "n": 3, "med": 14.0}, {"do": "2026-11-03", "n": 1, "med": 5.0}, {"do": "2026-11-10", "n": 0, "med": null}, {"do": "2026-11-17", "n": 0, "med": null}, {"do": "2026-11-24", "n": 0, "med": null}, {"do": "2026-12-01", "n": 0, "med": null}, {"do": "2026-12-08", "n": 1, "med": 8.0}], "w_drodze": 4, "w_drodze_dluzej": 0, "kurierzy": [{"nazwa": "Poczta Polska", "n": 5, "med": 12.0, "p10": 6.2, "p90": 15.8, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 1, "6": 0, "7": 0, "8": 1, "9": 0, "10": 3}}]}, {"n": 5, "med": 7.0, "p10": 4.4, "p90": 8.8, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 1, "5": 1, "6": 0, "7": 2, "8": 0, "9": 0, "10": 1}, "cc": "IE", "ostatnie7": null, "wczesniej": {"n": 5, "med": 7.0, "p10": 4.4, "p90": 8.8, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 1, "5": 1, "6": 0, "7": 2, "8": 0, "9": 0, "10": 1}}, "tygodnie": [{"do": "2026-10-20", "n": 1, "med": 7.0}, {"do": "2026-10-27", "n": 2, "med": 8.5}, {"do": "2026-11-03", "n": 0, "med": null}, {"do": "2026-11-10", "n": 0, "med": null}, {"do": "2026-11-17", "n": 1, "med": 5.0}, {"do": "2026-11-24", "n": 1, "med": 4.0}, {"do": "2026-12-01", "n": 0, "med": null}, {"do": "2026-12-08", "n": 0, "med": null}], "w_drodze": 1, "w_drodze_dluzej": 0, "kurierzy": [{"nazwa": "DPD", "n": 3, "med": 7.0, "p10": 7.0, "p90": 9.4, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 2, "8": 0, "9": 0, "10": 1}}, {"nazwa": "Poczta Polska", "n": 2, "med": 4.5, "p10": 4.1, "p90": 4.9, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 1, "5": 1, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 5, "med": 7.0, "p10": 6.4, "p90": 12.6, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 1, "7": 2, "8": 0, "9": 1, "10": 1}, "cc": "NO", "ostatnie7": null, "wczesniej": {"n": 5, "med": 7.0, "p10": 6.4, "p90": 12.6, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 1, "7": 2, "8": 0, "9": 1, "10": 1}}, "tygodnie": [{"do": "2026-10-20", "n": 0, "med": null}, {"do": "2026-10-27", "n": 2, "med": 7.0}, {"do": "2026-11-03", "n": 0, "med": null}, {"do": "2026-11-10", "n": 1, "med": 6.0}, {"do": "2026-11-17", "n": 0, "med": null}, {"do": "2026-11-24", "n": 0, "med": null}, {"do": "2026-12-01", "n": 2, "med": 12.0}, {"do": "2026-12-08", "n": 0, "med": null}], "w_drodze": 2, "w_drodze_dluzej": 0, "kurierzy": [{"nazwa": "Poczta Polska", "n": 5, "med": 7.0, "p10": 6.4, "p90": 12.6, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 1, "7": 2, "8": 0, "9": 1, "10": 1}}]}, {"n": 4, "med": 4.0, "p10": 3.3, "p90": 11.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 2, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 1}, "cc": "RO", "ostatnie7": null, "wczesniej": {"n": 4, "med": 4.0, "p10": 3.3, "p90": 11.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 2, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 1}}, "tygodnie": [{"do": "2026-10-20", "n": 0, "med": null}, {"do": "2026-10-27", "n": 0, "med": null}, {"do": "2026-11-03", "n": 2, "med": 8.5}, {"do": "2026-11-10", "n": 1, "med": 4.0}, {"do": "2026-11-17", "n": 1, "med": 4.0}, {"do": "2026-11-24", "n": 0, "med": null}, {"do": "2026-12-01", "n": 0, "med": null}, {"do": "2026-12-08", "n": 0, "med": null}], "w_drodze": 1, "w_drodze_dluzej": 0, "kurierzy": [{"nazwa": "DHL", "n": 3, "med": 4.0, "p10": 4.0, "p90": 12.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 2, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 1}}, {"nazwa": "DPD", "n": 1, "med": 3.0, "p10": 3.0, "p90": 3.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 4, "med": 3.5, "p10": 3.0, "p90": 4.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 2, "4": 2, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}, "cc": "SI", "ostatnie7": {"n": 1, "med": 3.0, "p10": 3.0, "p90": 3.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "wczesniej": {"n": 3, "med": 4.0, "p10": 3.2, "p90": 4.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 2, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "tygodnie": [{"do": "2026-10-20", "n": 0, "med": null}, {"do": "2026-10-27", "n": 1, "med": 3.0}, {"do": "2026-11-03", "n": 1, "med": 4.0}, {"do": "2026-11-10", "n": 0, "med": null}, {"do": "2026-11-17", "n": 0, "med": null}, {"do": "2026-11-24", "n": 0, "med": null}, {"do": "2026-12-01", "n": 1, "med": 4.0}, {"do": "2026-12-08", "n": 1, "med": 3.0}], "w_drodze": 2, "w_drodze_dluzej": 2, "kurierzy": [{"nazwa": "DHL", "n": 4, "med": 3.5, "p10": 3.0, "p90": 4.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 2, "4": 2, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}]}, {"n": 4, "med": 3.0, "p10": 2.0, "p90": 7.5, "dist": {"0": 0, "1": 0, "2": 2, "3": 0, "4": 1, "5": 0, "6": 0, "7": 0, "8": 0, "9": 1, "10": 0}, "cc": "LU", "ostatnie7": {"n": 1, "med": 9.0, "p10": 9.0, "p90": 9.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 1, "10": 0}}, "wczesniej": {"n": 3, "med": 2.0, "p10": 2.0, "p90": 3.6, "dist": {"0": 0, "1": 0, "2": 2, "3": 0, "4": 1, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0}}, "tygodnie": [{"do": "2026-10-20", "n": 0, "med": null}, {"do": "2026-10-27", "n": 0, "med": null}, {"do": "2026-11-03", "n": 0, "med": null}, {"do": "2026-11-10", "n": 0, "med": null}, {"do": "2026-11-17", "n": 1, "med": 2.0}, {"do": "2026-11-24", "n": 2, "med": 3.0}, {"do": "2026-12-01", "n": 1, "med": 9.0}, {"do": "2026-12-08", "n": 0, "med": null}], "w_drodze": 2, "w_drodze_dluzej": 1, "kurierzy": [{"nazwa": "DHL", "n": 4, "med": 3.0, "p10": 2.0, "p90": 7.5, "dist": {"0": 0, "1": 0, "2": 2, "3": 0, "4": 1, "5": 0, "6": 0, "7": 0, "8": 0, "9": 1, "10": 0}}]}, {"n": 22, "med": 6.0, "p10": 4.0, "p90": 14.9, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 4, "5": 5, "6": 3, "7": 1, "8": 1, "9": 2, "10": 5}, "cc": "XX", "ostatnie7": {"n": 6, "med": 5.0, "p10": 4.5, "p90": 13.0, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 1, "5": 3, "6": 0, "7": 0, "8": 0, "9": 1, "10": 1}}, "wczesniej": {"n": 16, "med": 6.0, "p10": 4.0, "p90": 14.5, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 3, "5": 2, "6": 3, "7": 1, "8": 1, "9": 1, "10": 4}}, "tygodnie": [{"do": "2026-10-20", "n": 1, "med": 4.0}, {"do": "2026-10-27", "n": 3, "med": 9.0}, {"do": "2026-11-03", "n": 1, "med": 13.0}, {"do": "2026-11-10", "n": 2, "med": 4.5}, {"do": "2026-11-17", "n": 1, "med": 4.0}, {"do": "2026-11-24", "n": 4, "med": 11.0}, {"do": "2026-12-01", "n": 3, "med": 6.0}, {"do": "2026-12-08", "n": 6, "med": 5.0}], "w_drodze": 1, "w_drodze_dluzej": 0, "kurierzy": [{"nazwa": "Poczta Polska", "n": 13, "med": 9.0, "p10": 4.2, "p90": 16.6, "dist": {"0": 0, "1": 0, "2": 0, "3": 0, "4": 2, "5": 1, "6": 2, "7": 0, "8": 1, "9": 2, "10": 5}}, {"nazwa": "DHL", "n": 9, "med": 5.0, "p10": 3.8, "p90": 6.2, "dist": {"0": 0, "1": 0, "2": 0, "3": 1, "4": 2, "5": 4, "6": 1, "7": 1, "8": 0, "9": 0, "10": 0}}], "kraje": ["BG", "CY", "EE", "HK", "HR", "IL", "LT", "MT", "MX", "NZ", "SG", "TH"]}]}</script>
+<script>
+const D = JSON.parse(document.getElementById('dane').textContent);
+const MAXD = 10;   // oś: 0–10+ dni roboczych
+
+const T = {
+  en: {
+    eyebrow: 'Live shipping status', title: 'How fast will my order arrive?',
+    lead: 'Real delivery times measured from the tracking numbers of our recent parcels — updated daily, so you can see how carriers are coping before you order.',
+    shipK: 'We usually dispatch within', shipV: (a) => `${a} <small>${a == 1 ? 'working day' : 'working days'}</small>`, shipS: (b) => `9 of 10 orders within ${b} working days`,
+    pK: 'Parcels measured', pS: (d) => `delivered in the last ${d} days`,
+    xK: 'Order for Christmas by', xV: (d) => d, xS: 'for most EU countries — see your country below', xGone: 'Christmas deadline passed for most countries',
+    search: 'Search country…', lgBand: 'typical range (8 of 10 parcels)', lgDot: 'median', lgNow: 'last 7 days, when slower',
+    hCountry: 'Destination', hDays: 'Working days', hNow: 'This week',
+    days: (a, b) => a === b ? `${a}` : `${a}–${b}`, unit: 'days',
+    ok: 'On time', slow: (x) => `+${x} d slower`, vslow: (x) => `+${x} d slower`, fast: 'Faster', na: 'Few recent data',
+    orderBy: 'For Christmas order by', late: 'Christmas: too late',
+    other: 'Other countries', via: 'mostly', parcels: (n) => `${n} parcels`,
+    tMed: 'Median', tRange: 'Typical range', tWeek: 'Last 7 days', tBefore: 'Before', tTransit: 'In transit now', tLong: 'taking longer than usual',
+    table: 'Show as table', n1: '<b>Working days</b> = Monday–Friday, counted from handing the parcel to the carrier until it is delivered or waiting at a pickup point.',
+    n2: '<b>This week</b> compares parcels delivered in the last 7 days with the weeks before. Before Christmas carriers handle record volumes — expect 1–2 extra days.',
+    n3: '<b>Christmas dates</b> already include our dispatch time and the slower end of the range. They are estimates, not a guarantee.',
+    upd: (s) => `Updated ${s}`, col: ['Country', 'Parcels', 'Median', 'Range', 'Last 7 days', 'Order by']
+  },
+  de: {
+    eyebrow: 'Versandstatus live', title: 'Wann kommt meine Bestellung an?',
+    lead: 'Echte Lieferzeiten, gemessen an den Sendungsnummern unserer letzten Pakete — täglich aktualisiert, damit Sie vor der Bestellung sehen, wie schnell die Zusteller gerade sind.',
+    shipK: 'Wir versenden meist innerhalb', shipV: (a) => `${a} <small>${a == 1 ? 'Werktag' : 'Werktagen'}</small>`, shipS: (b) => `9 von 10 Bestellungen innerhalb von ${b} Werktagen`,
+    pK: 'Gemessene Pakete', pS: (d) => `zugestellt in den letzten ${d} Tagen`,
+    xK: 'Zu Weihnachten bestellen bis', xV: (d) => d, xS: 'für die meisten EU-Länder — Ihr Land siehe unten', xGone: 'Weihnachtsfrist für die meisten Länder vorbei',
+    search: 'Land suchen…', lgBand: 'typischer Bereich (8 von 10 Paketen)', lgDot: 'Median', lgNow: 'letzte 7 Tage, wenn langsamer',
+    hCountry: 'Zielland', hDays: 'Werktage', hNow: 'Diese Woche',
+    days: (a, b) => a === b ? `${a}` : `${a}–${b}`, unit: 'Tage',
+    ok: 'Pünktlich', slow: (x) => `+${x} T langsamer`, vslow: (x) => `+${x} T langsamer`, fast: 'Schneller', na: 'Wenig aktuelle Daten',
+    orderBy: 'Zu Weihnachten bestellen bis', late: 'Weihnachten: zu spät',
+    other: 'Andere Länder', via: 'meist', parcels: (n) => `${n} Pakete`,
+    tMed: 'Median', tRange: 'Typischer Bereich', tWeek: 'Letzte 7 Tage', tBefore: 'Davor', tTransit: 'Jetzt unterwegs', tLong: 'länger als üblich',
+    table: 'Als Tabelle anzeigen', n1: '<b>Werktage</b> = Montag–Freitag, von der Übergabe an den Zusteller bis zur Zustellung oder Ankunft in der Packstation/Filiale.',
+    n2: '<b>Diese Woche</b> vergleicht die in den letzten 7 Tagen zugestellten Pakete mit den Wochen davor. Vor Weihnachten haben Zusteller Rekordmengen — rechnen Sie mit 1–2 Tagen mehr.',
+    n3: '<b>Weihnachtstermine</b> enthalten bereits unsere Versandzeit und das langsamere Ende des Bereichs. Es sind Schätzungen, keine Garantie.',
+    upd: (s) => `Aktualisiert ${s}`, col: ['Land', 'Pakete', 'Median', 'Bereich', 'Letzte 7 Tage', 'Bestellen bis']
+  },
+  pl: {
+    eyebrow: 'Status wysyłek na żywo', title: 'Kiedy dotrze moje zamówienie?',
+    lead: 'Prawdziwe czasy dostaw zmierzone na numerach śledzenia naszych ostatnich paczek — aktualizowane codziennie, żeby przed zamówieniem było widać, jak radzą sobie przewoźnicy.',
+    shipK: 'Zwykle wysyłamy w ciągu', shipV: (a) => `${a} <small>${a == 1 ? 'dnia roboczego' : 'dni roboczych'}</small>`, shipS: (b) => `9 na 10 zamówień w ciągu ${b} dni roboczych`,
+    pK: 'Zmierzone paczki', pS: (d) => `doręczone w ostatnich ${d} dniach`,
+    xK: 'Na święta zamów do', xV: (d) => d, xS: 'dla większości krajów UE — swój kraj znajdziesz niżej', xGone: 'Termin świąteczny minął dla większości krajów',
+    search: 'Szukaj kraju…', lgBand: 'typowy zakres (8 na 10 paczek)', lgDot: 'mediana', lgNow: 'ostatnie 7 dni, gdy wolniej',
+    hCountry: 'Kraj', hDays: 'Dni robocze', hNow: 'Ten tydzień',
+    days: (a, b) => a === b ? `${a}` : `${a}–${b}`, unit: 'dni',
+    ok: 'W normie', slow: (x) => `+${x} d. wolniej`, vslow: (x) => `+${x} d. wolniej`, fast: 'Szybciej', na: 'Mało świeżych danych',
+    orderBy: 'Na święta zamów do', late: 'Na święta: za późno',
+    other: 'Pozostałe kraje', via: 'głównie', parcels: (n) => `${n} paczek`,
+    tMed: 'Mediana', tRange: 'Typowy zakres', tWeek: 'Ostatnie 7 dni', tBefore: 'Wcześniej', tTransit: 'Teraz w drodze', tLong: 'dłużej niż zwykle',
+    table: 'Pokaż jako tabelę', n1: '<b>Dni robocze</b> = poniedziałek–piątek, od przekazania paczki przewoźnikowi do doręczenia lub dotarcia do punktu odbioru.',
+    n2: '<b>Ten tydzień</b> porównuje paczki doręczone w ostatnich 7 dniach z wcześniejszymi tygodniami. Przed świętami przewoźnicy mają rekordowe wolumeny — doliczcie 1–2 dni.',
+    n3: '<b>Terminy świąteczne</b> uwzględniają już nasz czas wysyłki i wolniejszy koniec zakresu. To szacunek, nie gwarancja.',
+    upd: (s) => `Aktualizacja ${s}`, col: ['Kraj', 'Paczki', 'Mediana', 'Zakres', 'Ostatnie 7 dni', 'Zamów do']
+  }
+};
+
+if (new URLSearchParams(location.search).get('img')) document.body.classList.add('img');
+let lang = (new URLSearchParams(location.search).get('lang') || navigator.language || 'en').slice(0, 2);
+if (!T[lang]) lang = 'en';
+
+// ---- daty ----
+const today = new Date(); today.setHours(0, 0, 0, 0);
+const isWork = (d) => d.getDay() > 0 && d.getDay() < 6 && !(d.getMonth() === 11 && (d.getDate() === 25 || d.getDate() === 26)) && !(d.getMonth() === 0 && d.getDate() === 1);
+function minusWork(d, n) { const x = new Date(d); while (n > 0) { x.setDate(x.getDate() - 1); if (isWork(x)) n--; } return x; }
+const xmasYear = today.getMonth() === 11 && today.getDate() > 24 ? null : today.getFullYear();
+const xmasTarget = xmasYear && new Date(xmasYear, 11, 23);   // dotarcie najpóźniej 23.12
+const showXmas = xmasTarget && today.getMonth() >= 10;       // od listopada do Wigilii
+
+const handling = Math.max(1, Math.ceil(D.nadanie.p90_14 ?? D.nadanie.p90 ?? 1));
+
+function trend(k) {
+  const r = k.ostatnie7, b = k.wczesniej;
+  if (!r || r.n < 3 || !b || b.n < 3) return { cls: 'na' };
+  const diff = Math.round((r.med - b.med) * 2) / 2;
+  if (diff >= 2) return { cls: 'vslow', x: diff };
+  if (diff >= 1) return { cls: 'slow', x: diff };
+  if (diff <= -1) return { cls: 'fast' };
+  return { cls: 'ok' };
+}
+function safeDays(k) {   // wolniejszy koniec: p90, a gdy ostatni tydzień wolniejszy — jego p90
+  let p = k.p90;
+  if (k.ostatnie7 && k.ostatnie7.n >= 4) p = Math.max(p, k.ostatnie7.p90);
+  return Math.ceil(p);
+}
+function orderBy(k) {
+  if (!showXmas) return null;
+  const last = minusWork(xmasTarget, safeDays(k) + handling);
+  while (!isWork(last)) last.setDate(last.getDate() - 1);
+  return last;
+}
+
+const ICON = {
+  ok: '<svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.2 2.2 4.8-4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  fast: '<svg viewBox="0 0 12 12"><path d="M6 9.5V2.8M3 5.6L6 2.6l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  slow: '<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 3.6V6l1.7 1.1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  vslow: '<svg viewBox="0 0 12 12"><path d="M6 1.6l4.8 8.6H1.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6 5v2.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="6" cy="8.7" r=".8" fill="currentColor"/></svg>',
+  na: '<svg viewBox="0 0 12 12"><path d="M3 6h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
+};
+
+const pos = (v) => `${Math.min(v, MAXD) / MAXD * 100}%`;
+const fmtDate = (d, o) => d.toLocaleDateString(lang, o || { weekday: 'short', day: 'numeric', month: 'short' });
+
+function name(cc) {
+  const t = T[lang];
+  if (cc === 'XX') return t.other;
+  try { return new Intl.DisplayNames([lang], { type: 'region' }).of(cc); } catch { return cc; }
+}
+function lohi(k) { return [Math.max(0, Math.round(k.p10)), Math.max(1, Math.round(k.p90))]; }
+
+function render() {
+  const t = T[lang];
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach((el) => { el.innerHTML = t[el.dataset.t]; });
+  document.querySelectorAll('.langs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.l === lang));
+  document.getElementById('q').placeholder = t.search;
+  document.title = t.title + ' · besmart.bike';
+
+  // kafelki
+  const ks = D.kraje.filter((k) => k.cc !== 'XX');
+  const eu = ks.filter((k) => !['US', 'CA', 'AU', 'GB', 'CH', 'NO', 'JP'].includes(k.cc));
+  const dates = eu.map(orderBy).filter(Boolean).sort((a, b) => a - b);
+  const typical = dates.length ? dates[Math.floor(dates.length * 0.25)] : null;   // 75% krajów UE zdąży
+  let tiles = `<div class="tile"><div class="k">${t.shipK}</div><div class="v">${t.shipV(Math.max(1, Math.round(D.nadanie.med_14 ?? D.nadanie.med ?? 1)))}</div><div class="s">${t.shipS(handling)}</div></div>`;
+  tiles += `<div class="tile"><div class="k">${t.pK}</div><div class="v">${D.paczek.toLocaleString(lang)}</div><div class="s">${t.pS(D.okres_dni)}</div></div>`;
+  if (showXmas && typical) {
+    const gone = typical < today;
+    tiles += `<div class="tile xmas"><div class="k">🎄 ${t.xK}</div><div class="v">${gone ? '—' : t.xV(fmtDate(typical, { day: 'numeric', month: 'long' }))}</div><div class="s">${gone ? t.xGone : t.xS}</div></div>`;
+  }
+  document.getElementById('tiles').innerHTML = tiles;
+
+  // oś
+  let ticks = '';
+  for (let i = 0; i <= MAXD; i += 2) ticks += `<span style="left:${pos(i)}">${i === MAXD ? MAXD + '+' : i}</span>`;
+  document.getElementById('ticks').innerHTML = ticks;
+
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  let rows = '', tbl = `<table><tr>${t.col.map((c) => `<th>${c}</th>`).join('')}</tr>`;
+  D.kraje.forEach((k, i) => {
+    const nm = name(k.cc);
+    const extra = k.kraje ? k.kraje.map(name).join(', ') : '';
+    if (q && !(nm.toLowerCase().includes(q) || k.cc.toLowerCase().includes(q) || extra.toLowerCase().includes(q))) return;
+    const [lo, hi] = lohi(k), tr = trend(k), ob = orderBy(k);
+    const via = k.kurierzy && k.kurierzy[0] ? `${t.via} ${k.kurierzy[0].nazwa}` : '';
+    let grid = '';
+    for (let g = 2; g < MAXD; g += 2) grid += `<span class="gl" style="left:${pos(g)}"></span>`;
+    const chip = tr.cls === 'slow' || tr.cls === 'vslow' ? t[tr.cls](tr.x) : t[tr.cls];
+    const now = k.ostatnie7 && k.ostatnie7.n >= 3 && (tr.cls === 'slow' || tr.cls === 'vslow') ? `<span class="now" style="left:${pos(k.ostatnie7.med)}"></span>` : '';
+    const obHtml = ob ? `<span class="order-by${ob < today ? ' late' : ''}">${ob < today ? t.late : `${t.orderBy} <b>${fmtDate(ob)}</b>`}</span>` : '';
+    rows += `<div class="row" role="listitem" tabindex="0" data-i="${i}">
+      <div class="ctry"><span class="cc">${k.cc === 'XX' ? '···' : k.cc}</span><div style="min-width:0"><div class="cname">${nm}</div><div class="csub">${extra || via}</div></div></div>
+      <div class="plot">${grid}<span class="band" style="left:${pos(lo)};width:max(10px, calc(${pos(hi)} - ${pos(lo)}));margin-left:${hi === lo ? '-5px' : '0'}"></span><span class="dot" style="left:${pos(k.med)}"></span>${now}</div>
+      <div class="days"><b>${t.days(lo, hi)}</b><span>${t.unit}</span></div>
+      <div class="st"><span class="chip ${tr.cls}">${ICON[tr.cls === 'vslow' ? 'vslow' : tr.cls]}${chip}</span>${obHtml}</div>
+    </div>`;
+    tbl += `<tr><td>${nm}${extra ? ` (${extra})` : ''}</td><td>${k.n}</td><td>${k.med}</td><td>${t.days(lo, hi)}</td><td>${k.ostatnie7 ? k.ostatnie7.med + ` (n=${k.ostatnie7.n})` : '—'}</td><td>${ob ? fmtDate(ob) : '—'}</td></tr>`;
+  });
+  document.getElementById('rows').innerHTML = rows;
+  document.getElementById('tbl').innerHTML = tbl + '</table>';
+  const up = new Date(D.aktualizacja);
+  document.getElementById('upd').textContent = t.upd(up.toLocaleString(lang, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }));
+}
+
+// tooltip
+const tip = document.getElementById('tip');
+function showTip(row, x, y) {
+  const k = D.kraje[+row.dataset.i], t = T[lang], [lo, hi] = lohi(k);
+  const dist = Object.values(k.dist), mx = Math.max(...dist, 1);
+  let h = `<b>${name(k.cc)}</b> <span class="muted">· ${t.parcels(k.n)}</span>`;
+  h += `<div class="hist">${dist.map((v) => `<i style="height:${v / mx * 100}%"></i>`).join('')}</div>`;
+  h += `<div class="muted" style="display:flex;justify-content:space-between;font-size:10.5px"><span>0</span><span>5</span><span>10+</span></div>`;
+  h += `<div>${t.tMed}: <b>${k.med}</b> · ${t.tRange}: <b>${t.days(lo, hi)}</b></div>`;
+  if (k.ostatnie7) h += `<div>${t.tWeek}: <b>${k.ostatnie7.med}</b> <span class="muted">(${t.parcels(k.ostatnie7.n)})</span>${k.wczesniej ? ` · ${t.tBefore}: <b>${k.wczesniej.med}</b>` : ''}</div>`;
+  if (k.w_drodze) h += `<div>${t.tTransit}: <b>${k.w_drodze}</b>${k.w_drodze_dluzej ? ` <span class="muted">(${k.w_drodze_dluzej} ${t.tLong})</span>` : ''}</div>`;
+  if (k.kurierzy && k.kurierzy.length > 1) h += `<div class="muted">${k.kurierzy.slice(0, 3).map((c) => `${c.nazwa}: ${c.med}`).join(' · ')}</div>`;
+  tip.innerHTML = h; tip.classList.add('on');
+  const r = tip.getBoundingClientRect();
+  tip.style.left = Math.min(window.innerWidth - r.width - 12, x + 14) + 'px';
+  tip.style.top = (y + r.height + 20 > window.innerHeight ? y - r.height - 12 : y + 16) + 'px';
+}
+const rowsEl = document.getElementById('rows');
+rowsEl.addEventListener('mousemove', (e) => { const r = e.target.closest('.row'); r ? showTip(r, e.clientX, e.clientY) : tip.classList.remove('on'); });
+rowsEl.addEventListener('mouseleave', () => tip.classList.remove('on'));
+rowsEl.addEventListener('focusin', (e) => { const r = e.target.closest('.row'); if (r) { const b = r.getBoundingClientRect(); showTip(r, b.left + b.width / 2, b.bottom); } });
+rowsEl.addEventListener('focusout', () => tip.classList.remove('on'));
+document.getElementById('q').addEventListener('input', render);
+document.querySelectorAll('.langs button').forEach((b) => b.addEventListener('click', () => { lang = b.dataset.l; render(); }));
+render();
+</script>
+</body>
+</html>
